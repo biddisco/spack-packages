@@ -90,7 +90,7 @@ class Pmix(AutotoolsPackage):
 
     depends_on("libevent@2.0.20:")
     depends_on("hwloc@1.11:")
-    depends_on("zlib-api")
+    depends_on("zlib")
     depends_on("curl", when="+restful")
     depends_on("jansson@2.11:", when="+restful")
     depends_on("python", when="+python")
