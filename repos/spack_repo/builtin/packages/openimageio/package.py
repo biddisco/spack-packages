@@ -19,6 +19,7 @@ class Openimageio(CMakePackage):
 
     version("2.5.15.0", sha256="7779ef2c3d03c5ed95e13ff292de85c3f8cee301cd46baad0d2dc83c93bfe85c")
 
+    depends_on("c", type="build")
     depends_on("cxx", type="build")
 
     # Core dependencies
