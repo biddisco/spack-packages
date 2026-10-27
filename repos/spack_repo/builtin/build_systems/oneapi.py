@@ -23,6 +23,7 @@ from spack.package import (
     license,
     mkdirp,
     redistribute,
+    run_after,
     shared_library_suffix,
     symlink,
     tty,
@@ -188,6 +189,32 @@ class IntelOneApiPackage(Package):
                 link_tree.merge(dest_path)
             else:
                 symlink(src_path, dest_path)
+
+    @run_after("install")
+    def remove_cyclic_symlinks(self):
+        """Remove legacy layout symlinks that resolve to their own directory.
+
+        Intel oneAPI installers create compat links such as lib/intel64
+        -> ..//lib and lib/gcc4.8 -> ..//lib so that pre-oneAPI paths
+        keep resolving. The target is the directory containing the link,
+        so recursive traversals that follow symlinks (spack environment
+        discovery among them) recurse forever and eventually fail with
+        ELOOP ("Too many levels of symbolic links").
+        """
+        if not isdir(self.prefix):
+            return
+        for dirpath, dirnames, filenames in os.walk(self.prefix, followlinks=False):
+            for entry in dirnames + filenames:
+                path = os.path.join(dirpath, entry)
+                if not os.path.islink(path):
+                    continue
+                try:
+                    points_to_own_directory = os.path.samefile(path, dirpath)
+                except OSError:
+                    continue
+                if points_to_own_directory:
+                    os.remove(path)
+                    tty.msg(f"Removed self-referential symlink: {path}")
 
 
 class IntelOneApiLibraryPackage(IntelOneApiPackage):
