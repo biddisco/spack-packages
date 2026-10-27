@@ -38,6 +38,9 @@ class Yasm(AutotoolsPackage, CMakePackage):
     # https://github.com/yasm/yasm/pull/287
     patch("libyasm_bitvect_c23_bool.patch")
 
+    # Reading the LOCATION property of helper targets is rejected by CMake >= 4
+    patch("cmake_target_location.patch")
+
     depends_on("c", type="build")
     depends_on("cxx", type="build", when="build_system=cmake")
 
