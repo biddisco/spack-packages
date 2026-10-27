@@ -52,6 +52,7 @@ class Ruby(AutotoolsPackage, NMakePackage):
             variant("yjit", default=False, description="Enable Rust JIT", when="@3.2:")
             depends_on("pkgconfig", type="build")
             depends_on("libffi")
+            depends_on("openssl")
             depends_on("libx11", when="@:2.3")
             depends_on("tcl", when="@:2.3")
             depends_on("tk", when="@:2.3")
