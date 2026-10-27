@@ -20,12 +20,16 @@ class Opencolorio(CMakePackage):
 
     version("2.4.0", sha256="0ff3966b9214da0941b2b1cbdab3975a00a51fc6f3417fa860f98f5358f2c282")
 
+    depends_on("c", type="build")
+    depends_on("cxx", type="build")
+
     # Core dependencies
     depends_on("cmake@3.14:", type="build")
     depends_on("expat@2.2.8:")
     depends_on("yaml-cpp@0.6.3:")
     depends_on("imath@3.0.5:")
     depends_on("pystring@1.1.3:")
+    depends_on("openexr")
 
     # Optional dependencies
     variant("lcms", default=False, description="Little CMS for ociobakelut")
