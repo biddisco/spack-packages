@@ -102,6 +102,7 @@ class Freetype(AutotoolsPackage, CMakePackage):
 
     depends_on("bzip2")
     depends_on("libpng")
+    depends_on("brotli", when="+brotli")
     for plat in ["linux", "darwin"]:
         depends_on("pkgconfig", type="build", when="platform=%s" % plat)
 
@@ -110,9 +111,15 @@ class Freetype(AutotoolsPackage, CMakePackage):
         when="@2.8:2.10.2",
         msg="freetype-2.8 to 2.10.2 cannot be built with icc (does not support __builtin_shuffle)",
     )
+    conflicts(
+        "+brotli",
+        when="@:2.10.1",
+        msg="brotli support requires freetype@2.10.2:",
+    )
 
     variant("shared", default=True, description="Build shared libraries")
     variant("pic", default=True, description="Enable position-independent code (PIC)")
+    variant("brotli", default=False, description="Enable support for brotli-compressed WOFF2 fonts")
 
     requires("+pic", when="+shared build_system=autotools")
 
@@ -138,7 +145,7 @@ class AutotoolsBuilder(AutotoolsBuilder):
 
     def configure_args(self):
         args = [
-            "--with-brotli=no",
+            "--with-brotli=yes" if self.spec.satisfies("+brotli") else "--with-brotli=no",
             "--with-bzip2=yes",
             "--with-harfbuzz=no",
             "--with-png=yes",
@@ -153,12 +160,22 @@ class AutotoolsBuilder(AutotoolsBuilder):
 
 class CMakeBuilder(CMakeBuilder):
     def cmake_args(self):
-        return [
+        args = [
             self.define("FT_DISABLE_ZLIB", True),
-            self.define("FT_DISABLE_BROTLI", True),
             self.define("FT_DISABLE_HARFBUZZ", True),
             self.define("FT_REQUIRE_PNG", True),
             self.define("FT_REQUIRE_BZIP2", True),
             self.define_from_variant("BUILD_SHARED_LIBS", "shared"),
             self.define_from_variant("CMAKE_POSITION_INDEPENDENT_CODE", "pic"),
         ]
+        # the FT_WITH_* options were replaced by FT_REQUIRE_* / FT_DISABLE_* in 2.12
+        if self.spec.satisfies("@2.12:"):
+            if self.spec.satisfies("+brotli"):
+                args.append(self.define("FT_REQUIRE_BROTLI", True))
+            else:
+                args.append(self.define("FT_DISABLE_BROTLI", True))
+        else:
+            args.append(self.define("FT_WITH_BROTLI", self.spec.satisfies("+brotli")))
+            if not self.spec.satisfies("+brotli"):
+                args.append(self.define("CMAKE_DISABLE_FIND_PACKAGE_BrotliDec", True))
+        return args
