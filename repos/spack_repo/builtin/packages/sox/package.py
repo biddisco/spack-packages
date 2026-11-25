@@ -16,6 +16,7 @@ class Sox(AutotoolsPackage):
     version("14.4.2", sha256="81a6956d4330e75b5827316e44ae381e6f1e8928003c6aa45896da9041ea149c")
 
     variant("mp3", default=False, description="Build with mp3 support")
+    variant("pulseaudio", default=False, description="Build with PulseAudio audio driver")
 
     depends_on("c", type="build")
 
@@ -25,6 +26,7 @@ class Sox(AutotoolsPackage):
     depends_on("opus")
     depends_on("lame", when="+mp3")
     depends_on("libmad", when="+mp3")
+    depends_on("pulseaudio", when="+pulseaudio")
 
     patch("fix-fabs-implicit-declaration.patch")
 
