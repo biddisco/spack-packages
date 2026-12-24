@@ -21,6 +21,23 @@ class GGMLPackageBase(CMakePackage, CudaPackage, ROCmPackage):
     variant("metal", default=True, description="build Metal backend", when="platform=darwin")
     variant("rpc", default=False, description="build with RPC support")
 
+    # Intel GPU target for the SYCL backend; values follow the oneAPI
+    # --offload-arch names (same convention as kokkos' intel_gpu_arch).
+    # GGML maps these to the CMake cache var GGML_SYCL_DEVICE_ARCH.
+    intel_gpu_arches = ("intel_dg2", "intel_bmg", "intel_pvc")
+    variant(
+        "sycl",
+        default=False,
+        description="build SYCL backend (requires oneAPI compilers)",
+    )
+    variant(
+        "intel_gpu_arch",
+        default="none",
+        values=("none",) + intel_gpu_arches,
+        description="Intel GPU architecture for the SYCL backend",
+        when="+sycl",
+    )
+
     depends_on("c", type="build")
     depends_on("cxx", type="build")
 
@@ -38,6 +55,15 @@ class GGMLPackageBase(CMakePackage, CudaPackage, ROCmPackage):
 
     depends_on("nccl", when="+cuda")
 
+    with when("+sycl"):
+        requires("%c,cxx=oneapi", msg="SYCL backend must be compiled with oneAPI compilers")
+        depends_on("intel-oneapi-compilers", type="build")
+        # ggml's SYCL backend (GGML_SYCL_TARGET=INTEL) requires oneMKL, and
+        # uses the Level Zero loader/headers when available (pkg-config
+        # module "level-zero") for direct device memory allocation
+        depends_on("intel-oneapi-mkl", when="+sycl")
+        depends_on("oneapi-level-zero", when="+sycl")
+
     def cmake_args(self):
         args = [
             self.define_from_variant("BUILD_SHARED_LIBS", "shared"),
@@ -48,7 +74,25 @@ class GGMLPackageBase(CMakePackage, CudaPackage, ROCmPackage):
             self.define_from_variant("GGML_HIP", "rocm"),
             self.define_from_variant("GGML_METAL", "metal"),
             self.define_from_variant("GGML_RPC", "rpc"),
+            self.define_from_variant("GGML_SYCL", "sycl"),
         ]
+
+        if self.spec.satisfies("+sycl"):
+            # ggml SYCL: target INTEL is the ggml default; keep it explicit
+            args.append(self.define("GGML_SYCL_TARGET", "INTEL"))
+            # oneDNN integration is ggml's default, but pull it out until the
+            # extra intel-oneapi deps are verified; flip later if wanted.
+            args.append(self.define("GGML_SYCL_DNN", False))
+            arch = self.spec.variants["intel_gpu_arch"].value
+            if arch != "none":
+                # optional AOT target; ocloc (which consumes GGML_SYCL_DEVICE_ARCH)
+                # uses bare device names: intel_bmg->bmg, intel_dg2->dg2, intel_pvc->pvc
+                ocloc_names = {
+                    "intel_bmg": "bmg",
+                    "intel_dg2": "dg2",
+                    "intel_pvc": "pvc",
+                }
+                args.append(self.define("GGML_SYCL_DEVICE_ARCH", ocloc_names[arch]))
 
         if self.spec.satisfies("+blas"):
             if self.spec.satisfies("%blas=openblas"):

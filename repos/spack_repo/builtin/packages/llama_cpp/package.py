@@ -55,12 +55,15 @@ class LlamaCpp(GGMLPackageBase):
     # 7158 and 7086 are build numbers, so the range must exclude them
     depends_on("hip@6.3:", when="@1.1:1,master +rocm")
 
-    for v in ("cpu", "blas", "openmp", "cuda", "rocm", "metal", "rpc"):
+    for v in ("cpu", "blas", "openmp", "cuda", "rocm", "metal", "rpc", "sycl"):
         depends_on(f"ggml+{v}", when=f"+system_ggml +{v}")
         depends_on(f"ggml~{v}", when=f"+system_ggml ~{v}")
 
     for _flag in list(CudaPackage.cuda_arch_values):
         depends_on(f"ggml cuda_arch={_flag}", when=f"+cuda+system_ggml cuda_arch={_flag}")
+
+    for _arch in GGMLPackageBase.intel_gpu_arches:
+        depends_on(f"ggml intel_gpu_arch={_arch}", when=f"+sycl+system_ggml intel_gpu_arch={_arch}")
 
     for _flag in ROCmPackage.amdgpu_targets:
         depends_on(f"ggml amdgpu_target={_flag}", when=f"+rocm+system_ggml amdgpu_target={_flag}")
